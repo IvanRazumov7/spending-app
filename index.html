@@ -1189,7 +1189,7 @@ html[data-theme="modern-light"], html[data-theme="modern-light"] body {
 .lgrip i { display: block; width: 46px; height: 5px; border-radius: 3px; background: var(--muted); opacity: 0.45; transition: opacity 0.2s, width 0.2s; }
 .lgrip:active i { opacity: 0.8; width: 56px; }
 .lrow.just-closed { animation: lclose 0.45s ease-out; }
-@keyframes lclose { from { transform: translateY(6px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+@keyframes lclose { from { opacity: 0.7; } to { opacity: 1; } }
 </style>
 </head>
 <body data-view="overview">
@@ -1855,24 +1855,51 @@ window.startLedger = function () {
   }
 
   function closeGrip(id) { return '<button class="lgrip" type="button" data-toggle="' + id + '" aria-label="Close"><i></i></button>'; }
-  // Swipe up on an open row (or drag its grip up) to close it.
+  // Swipe up on an open row (or drag its grip up) to close it. While that gesture runs the page does not
+  // scroll. It only takes over once the bottom of the open row is on screen, so a tall row can still be scrolled.
   var swp = null;
+  function navTop() { var n = $('#nav'); return n ? n.getBoundingClientRect().top : innerHeight; }
+  function swpReset(s0) { if (s0 && s0.row) { s0.row.style.transform = ''; s0.row.style.transition = ''; var b = s0.row.querySelector('.lbody'); if (b) b.style.opacity = ''; } }
   document.addEventListener('touchstart', function (e) {
     swp = null;
-    if (!openRow || e.touches.length !== 1 || !e.target.closest) return;
+    if (!openRow || e.touches.length !== 1 || !e.target.closest || e.target.closest('#padpop, #calpop, #notepop, #daypop')) return;
     var row = e.target.closest('#rowsWrap .lrow'); if (!row || row.dataset.id !== openRow) return;
-    var t = e.touches[0]; swp = { x: t.clientX, y: t.clientY, t: performance.now(), id: openRow, grip: !!e.target.closest('.lgrip') };
+    var grip = !!e.target.closest('.lgrip');
+    if (!grip && row.getBoundingClientRect().bottom > navTop() + 12) return;
+    var t = e.touches[0]; swp = { x: t.clientX, y: t.clientY, id: openRow, row: row, grip: grip, drag: grip, dy: 0 };
   }, { passive: true });
-  document.addEventListener('touchend', function (e) {
-    var s0 = swp; swp = null; if (!s0 || openRow !== s0.id) return;
-    var t = e.changedTouches[0], dy = s0.y - t.clientY, dx = Math.abs(t.clientX - s0.x), dt = Math.max(1, performance.now() - s0.t);
-    if (dx > dy * 0.6) return;
-    if (s0.grip ? dy < 24 : (dy < 70 || dy / dt < 0.45)) return;
+  document.addEventListener('touchmove', function (e) {
+    var s0 = swp; if (!s0) return;
+    var t = e.touches[0], dy = s0.y - t.clientY, dx = Math.abs(t.clientX - s0.x);
+    if (!s0.drag) {
+      if (dy > 0 && dy >= dx) s0.drag = true;          // upward: this is a close gesture, not a scroll
+      else if (dy < 0 || dx > 0) { swp = null; return; } // downward or sideways: let the page scroll
+      else return;
+    }
+    e.preventDefault();
+    s0.dy = Math.max(0, dy);
+    s0.row.style.transition = 'none';
+    s0.row.style.transform = 'translateY(' + (-Math.min(s0.dy, 160) * 0.35) + 'px)';
+    var b = s0.row.querySelector('.lbody'); if (b) b.style.opacity = String(Math.max(0.35, 1 - s0.dy / 220));
+  }, { passive: false });
+  function swpEnd() {
+    var s0 = swp; swp = null; if (!s0 || !s0.drag) return;
+    if (s0.dy < (s0.grip ? 24 : 45) || openRow !== s0.id) {
+      s0.row.style.transition = 'transform 0.2s ease-out'; s0.row.style.transform = '';
+      var b = s0.row.querySelector('.lbody'); if (b) b.style.opacity = '';
+      return;
+    }
     var a = document.activeElement; if (a && a.blur) a.blur();
     openRow = null; renderList();
     var nr = $('#rowsWrap .lrow[data-id="' + s0.id + '"]');
-    if (nr) { var top = nr.getBoundingClientRect().top; if (top < 70 || top > innerHeight - 160) window.scrollBy({ top: top - 140, behavior: 'smooth' }); nr.classList.add('just-closed'); setTimeout(function () { nr.classList.remove('just-closed'); }, 500); }
-  }, { passive: true });
+    if (nr) {
+      var top = nr.getBoundingClientRect().top;
+      if (top < 60) window.scrollTo(0, window.scrollY + top - 90); // header went off the top: bring it back, without animation
+      nr.classList.add('just-closed'); setTimeout(function () { nr.classList.remove('just-closed'); }, 400);
+    }
+  }
+  document.addEventListener('touchend', swpEnd, { passive: true });
+  document.addEventListener('touchcancel', function () { var s0 = swp; swp = null; swpReset(s0); }, { passive: true });
 
   function ledgerShell() {
     var mode = ledgerMode();
