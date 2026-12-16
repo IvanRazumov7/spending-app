@@ -1159,6 +1159,7 @@ html[data-theme="modern-light"], html[data-theme="modern-light"] body {
   <form class="card edge login-card" id="loginForm" autocomplete="on">
     <h1 class="title"><span>Spending</span> <em>Ledger</em></h1>
     <p class="note" style="margin:0">Sign in to your private ledger.</p>
+    <div class="seg" role="group" aria-label="Language" data-noi18n><button class="segb" type="button" data-lang-pick="en">English</button><button class="segb" type="button" data-lang-pick="th">ไทย</button></div>
     <label class="fld">Email<input class="fi" id="loginEmail" type="email" autocomplete="username" required></label>
     <label class="fld">Password<input class="fi" id="loginPass" type="password" autocomplete="current-password" required></label>
     <p class="err" id="loginErr" role="alert"></p>
@@ -1188,6 +1189,7 @@ html[data-theme="modern-light"], html[data-theme="modern-light"] body {
 <button class="addbtn fab" id="addBtn" hidden type="button" aria-label="Add transaction"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add transaction</span></button>
 <div id="overlay"></div>
 
+<script src="i18n.js"></script>
 <script src="config.js"></script>
 <script>
 window.startLedger = function () {
@@ -1682,8 +1684,9 @@ window.startLedger = function () {
     try { localStorage.setItem(LSTHEME, t); } catch (e) {}
   }
   function saveTheme(t) {
-    if (db && docs.settings) { try { docs.settings.set({ theme: t }); } catch (e) {} }
+    if (db && docs.settings) { try { docs.settings.set({ theme: t, lang: window.I18N ? window.I18N.lang : 'en' }); } catch (e) {} }
   }
+  window.__saveSettings = function () { saveTheme(curTheme()); };
   function themeOptHTML(id, name, sub, cur) {
     var sw = { modern: ['#0E1A24', '#E8C580', '#8CC8EF'], 'modern-light': ['#FFFFFF', '#D6A34E', '#A9D2F5'], glow: ['#FF2DAA', '#00D9FF', '#9355FF'] }[id];
     var pv = { modern: 'pv-m', 'modern-light': 'pv-l', glow: 'pv-g' }[id];
@@ -1695,6 +1698,7 @@ window.startLedger = function () {
     var h = '<div class="sheet-h"><h2>Settings</h2><button class="xbtn" type="button" data-close aria-label="Close">×</button></div>' +
       '<h3>Appearance</h3><div class="themes" role="radiogroup" aria-label="Theme">' + themeOptHTML('modern-light', 'Luxury Daylight', 'Pearl white · Champagne gold', cur2) + themeOptHTML('modern', 'Luxury Dark', 'Midnight · Champagne gold', cur2) + themeOptHTML('glow', 'Neon Nightlife', 'Neon · Cinematic', cur2) + '</div>' +
       '<p class="note" style="margin:0">The look is saved with your account. It never changes your ledger.</p>' +
+      '<h3>Language</h3><div class="seg" role="group" aria-label="Language" data-noi18n><button class="segb" type="button" data-lang-pick="en" aria-pressed="' + (window.I18N && window.I18N.lang === 'en') + '">English</button><button class="segb" type="button" data-lang-pick="th" aria-pressed="' + (window.I18N && window.I18N.lang === 'th') + '">ไทย</button></div>' +
       '<h3>Account</h3><button class="btn" type="button" data-signout style="align-self:flex-start">Sign out</button>' +
       '<h3>Saving</h3><p class="note" style="margin:0">Every change saves automatically to your private account. Status now: <b style="color:var(--ink)">' + esc(st) + '</b></p>' +
       '<h3>How it works</h3><div class="legend">' +
@@ -2856,6 +2860,7 @@ window.startLedger = function () {
       docs.settings.onSnapshot(function (snap) {
         var d = snap && snap.exists !== false && snap.data ? snap.data() : null;
         if (d && (d.theme === 'glow' || d.theme === 'modern' || d.theme === 'modern-light') && d.theme !== curTheme()) applyTheme(d.theme);
+        if (d && (d.lang === 'th' || d.lang === 'en') && window.I18N && d.lang !== window.I18N.lang) window.I18N.set(d.lang, true);
       }, function () {});
     } catch (e) {}
   }
