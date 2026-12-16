@@ -43,7 +43,7 @@ function makeDb(uid) {
         onSnapshot(ok, err) {
           if (!col) return () => {};
           listeners[name].push({ ok, err });
-          fetchRow().then(row => ok(snapOf(row, col)), e => err && err(e));
+          fetchRow().then(row => ok(snapOf(row, col)), e => { if (err) err(e); showDbError(e); });
           return () => {};
         }
       };
@@ -52,6 +52,11 @@ function makeDb(uid) {
 }
 
 const $ = s => document.querySelector(s);
+// Shows the database's own reason next to the status, so a setup problem can be read off the screen.
+function showDbError(e) {
+  const el = document.getElementById('status'); if (!el) return;
+  setTimeout(() => { el.textContent = 'Not reached: ' + ((e && (e.message || e.code)) || 'unknown error'); el.className = 'status warn'; }, 50);
+}
 function showLogin(msg) {
   $('#app').hidden = true; $('#addBtn').hidden = true; $('#login').hidden = false;
   $('#loginErr').textContent = msg || '';

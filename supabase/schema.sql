@@ -11,3 +11,6 @@ alter table public.ledgers enable row level security;
 create policy "read own ledger"   on public.ledgers for select using (auth.uid() = user_id);
 create policy "create own ledger" on public.ledgers for insert with check (auth.uid() = user_id);
 create policy "update own ledger" on public.ledgers for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Newer Supabase projects do not give the signed-in role access to new tables automatically.
+grant select, insert, update on public.ledgers to authenticated;
