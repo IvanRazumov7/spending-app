@@ -1151,6 +1151,17 @@ html[data-theme="modern-light"], html[data-theme="modern-light"] body {
 .login-card h1.title { margin: 0 0 2px; }
 .login-card .addbtn { width: 100%; margin-top: 4px; }
 .app[hidden] { display: none; }
+
+/* labels must stay on one line in any language */
+.nav button span { white-space: nowrap; }
+.themeopt b { line-height: 1.2; }
+@media (max-width: 400px) { .themeopt b { font-size: 13px; } .themeopt b i { font-size: 10px; padding: 1px 6px; } }
+
+/* the "Selected" badge sits on the preview, so long theme names keep to two lines */
+.themeopt { position: relative; }
+.themeopt b i { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; padding: 0 !important; border-radius: 50%; font-size: 0 !important; display: none; place-items: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); z-index: 2; }
+.themeopt[aria-checked="true"] b i { display: grid; }
+.themeopt b i::after { content: "✓"; font-size: 13px; font-weight: 800; line-height: 1; }
 </style>
 </head>
 <body data-view="overview">
