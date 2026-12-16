@@ -1183,6 +1183,13 @@ html[data-theme="modern-light"], html[data-theme="modern-light"] body {
     box-shadow: inset 0 1px 0 #FFFFFF, 0 3px 10px rgba(30, 55, 85, 0.10);
   }
 }
+
+/* grip at the bottom of an open ledger row: tap it or swipe up to close the row */
+.lgrip { appearance: none; display: flex; align-items: center; justify-content: center; width: 100%; height: 30px; margin: 2px 0 -8px; padding: 0; border: 0; background: none; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.lgrip i { display: block; width: 46px; height: 5px; border-radius: 3px; background: var(--muted); opacity: 0.45; transition: opacity 0.2s, width 0.2s; }
+.lgrip:active i { opacity: 0.8; width: 56px; }
+.lrow.just-closed { animation: lclose 0.45s ease-out; }
+@keyframes lclose { from { transform: translateY(6px); opacity: 0.6; } to { transform: none; opacity: 1; } }
 </style>
 </head>
 <body data-view="overview">
@@ -1827,7 +1834,7 @@ window.startLedger = function () {
         '<small>Balance <span data-c="b' + a.key + '">' + fmt(cr.b[a.key]) + '</span></small></label>';
     });
     return h + '</div><p class="note" style="margin:0">Plain number is money out. Start with + for money in.</p>' +
-      '<div class="lact"><button class="btn" type="button" data-insb="' + r.id + '">Insert row below</button><button class="btn" type="button" data-del="' + r.id + '">Delete</button></div></div>';
+      '<div class="lact"><button class="btn" type="button" data-insb="' + r.id + '">Insert row below</button><button class="btn" type="button" data-del="' + r.id + '">Delete</button></div>' + closeGrip(r.id) + '</div>';
   }
   function listHTML(c) {
     var first = monthKeys().indexOf(cur) === 0, t = state.ledger, rows = curRows();
@@ -1837,7 +1844,7 @@ window.startLedger = function () {
         ? '<p class="note" style="margin:0">Type each balance as it is today. For a card, type what you owe as a negative number.</p><div class="amtgrid">' + ACCTS.map(function (a) {
           return '<label class="fld">' + esc(a.short) + '<input class="fi in amt" data-open="' + a.key + '" inputmode="text" autocomplete="off" placeholder="0" value="' + esc(fmtInput(t.opening[a.key])) + '"></label>';
         }).join('') + '</div>'
-        : '<p class="note" style="margin:0">These carry over from the end of the month before.</p>') + '</div>';
+        : '<p class="note" style="margin:0">These carry over from the end of the month before.</p>') + closeGrip('__open') + '</div>';
     }
     h += '</div>';
     rows.forEach(function (r, i) {
@@ -1846,6 +1853,26 @@ window.startLedger = function () {
     });
     return h;
   }
+
+  function closeGrip(id) { return '<button class="lgrip" type="button" data-toggle="' + id + '" aria-label="Close"><i></i></button>'; }
+  // Swipe up on an open row (or drag its grip up) to close it.
+  var swp = null;
+  document.addEventListener('touchstart', function (e) {
+    swp = null;
+    if (!openRow || e.touches.length !== 1 || !e.target.closest) return;
+    var row = e.target.closest('#rowsWrap .lrow'); if (!row || row.dataset.id !== openRow) return;
+    var t = e.touches[0]; swp = { x: t.clientX, y: t.clientY, t: performance.now(), id: openRow, grip: !!e.target.closest('.lgrip') };
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    var s0 = swp; swp = null; if (!s0 || openRow !== s0.id) return;
+    var t = e.changedTouches[0], dy = s0.y - t.clientY, dx = Math.abs(t.clientX - s0.x), dt = Math.max(1, performance.now() - s0.t);
+    if (dx > dy * 0.6) return;
+    if (s0.grip ? dy < 24 : (dy < 70 || dy / dt < 0.45)) return;
+    var a = document.activeElement; if (a && a.blur) a.blur();
+    openRow = null; renderList();
+    var nr = $('#rowsWrap .lrow[data-id="' + s0.id + '"]');
+    if (nr) { var top = nr.getBoundingClientRect().top; if (top < 70 || top > innerHeight - 160) window.scrollBy({ top: top - 140, behavior: 'smooth' }); nr.classList.add('just-closed'); setTimeout(function () { nr.classList.remove('just-closed'); }, 500); }
+  }, { passive: true });
 
   function ledgerShell() {
     var mode = ledgerMode();
